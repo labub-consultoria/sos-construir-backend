@@ -37,3 +37,9 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+.env
+!.env.example
+
+### Projeto (nao versionar) ###
+.docs/
