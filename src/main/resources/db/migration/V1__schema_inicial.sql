@@ -18,7 +18,7 @@ CREATE TABLE unidade (
 INSERT INTO unidade (nome, cidade, estado)
 VALUES ('SOS Construir Foz do Iguaçu', 'Foz do Iguaçu', 'PR');
 
--- Endereço de empresas e prestadores.
+-- Endereço de empresas e profissionais.
 CREATE TABLE endereco (
     id_endereco  SERIAL PRIMARY KEY,
     cep          CHAR(8)      NOT NULL,
@@ -108,38 +108,77 @@ CREATE TABLE empresa_parceira_categoria (
 );
 
 -- =====================================================================
--- Prestadores de serviço (Sistema A)
+-- Profissionais autônomos (Sistema A)
 -- =====================================================================
 
--- Mesma estrutura da empresa parceira. CPF é obrigatório e único por unidade.
-CREATE TABLE prestador (
-    id_prestador        SERIAL PRIMARY KEY,
+-- CPF é obrigatório e único por unidade.
+-- Atenção: id_profissional (PK deste profissional) != id_profissao (FK da
+-- categoria de serviço, tabela profissao).
+-- Sem "cadastrado_por": diferente da empresa parceira (cadastro interno por
+-- funcionário autenticado), o profissional é autocadastro via form público —
+-- não há ator a registrar. A própria data_cadastro basta de auditoria.
+CREATE TABLE profissional (
+    id_profissional     SERIAL PRIMARY KEY,
     id_unidade          INTEGER      NOT NULL DEFAULT 1 REFERENCES unidade (id_unidade),
     nome                VARCHAR(100) NOT NULL,
     cpf                 CHAR(11)     NOT NULL,
     data_de_nascimento  DATE         NOT NULL,
     telefone            VARCHAR(15)  NOT NULL,
+    email               VARCHAR(150),
     foto_url            VARCHAR(255),
     id_endereco         INTEGER      NOT NULL REFERENCES endereco (id_endereco),
+    bio                 VARCHAR(400),         -- "sobre o trabalho"; obrigatória via validação (DTO)
     status              VARCHAR(20)  NOT NULL DEFAULT 'PENDENTE',
-    cadastrado_por      VARCHAR(100) NOT NULL,
     data_cadastro       TIMESTAMP    NOT NULL DEFAULT NOW(),
     data_aprovacao      TIMESTAMP,
-    CONSTRAINT chk_prestador_status
+    -- Consentimento LGPD: guardamos quando o aceite ocorreu e a versão dos termos.
+    -- aceite=true é regra de entrada (se há registro, foi aceito), não vira coluna.
+    data_consentimento   TIMESTAMPTZ NOT NULL,
+    versao_consentimento VARCHAR(10) NOT NULL,
+    CONSTRAINT chk_profissional_status
         CHECK (status IN ('PENDENTE', 'APROVADO', 'REJEITADO', 'INATIVO')),
-    CONSTRAINT uq_prestador_unidade_cpf UNIQUE (id_unidade, cpf)
+    CONSTRAINT uq_profissional_unidade_cpf UNIQUE (id_unidade, cpf),
+    CONSTRAINT uq_profissional_email UNIQUE (email)
 );
 
-CREATE INDEX idx_prestador_unidade ON prestador (id_unidade);
-CREATE INDEX idx_prestador_status  ON prestador (status);
+CREATE INDEX idx_profissional_unidade ON profissional (id_unidade);
+CREATE INDEX idx_profissional_status  ON profissional (status);
 
--- Liga prestador a profissão guardando dados do vínculo (destaque/ordem).
-CREATE TABLE prestador_categoria (
-    id_prestador    INTEGER NOT NULL REFERENCES prestador (id_prestador),
-    id_profissao    INTEGER NOT NULL REFERENCES profissao (id_profissao),
-    destaque        BOOLEAN NOT NULL DEFAULT FALSE,
-    ordem_exibicao  INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (id_prestador, id_profissao)
+-- Liga profissional a profissão. Cada linha é um vínculo real (id_profissao) OU
+-- uma sugestão de texto livre (texto) que o admin classifica depois — nunca os dois
+-- (chk). `principal` marca a profissão principal do profissional (exatamente 1 por
+-- regra de validação). PK surrogate porque a sugestão de texto não tem id_profissao.
+CREATE TABLE profissional_categoria (
+    id_categoria    SERIAL PRIMARY KEY,
+    id_profissional INTEGER      NOT NULL REFERENCES profissional (id_profissional),
+    id_profissao    INTEGER          NULL REFERENCES profissao (id_profissao),
+    texto           VARCHAR(100)     NULL,
+    principal       BOOLEAN      NOT NULL DEFAULT FALSE,
+    CONSTRAINT chk_categoria_um_ou_outro
+        CHECK ((id_profissao IS NOT NULL) <> (texto IS NOT NULL))
+);
+
+-- Impede o mesmo profissional vincular a mesma profissão duas vezes (só vínculos reais).
+CREATE UNIQUE INDEX uq_profissional_categoria_profissao
+    ON profissional_categoria (id_profissional, id_profissao)
+    WHERE id_profissao IS NOT NULL;
+
+-- Cursos auto-declarados (passo "sobre o trabalho"). conclusao NULL = em andamento.
+CREATE TABLE curso (
+    id_curso        SERIAL PRIMARY KEY,
+    id_profissional INTEGER      NOT NULL REFERENCES profissional (id_profissional),
+    nome            VARCHAR(150) NOT NULL,
+    instituicao     VARCHAR(150),
+    inicio          SMALLINT CHECK (inicio    BETWEEN 1950 AND 2100),
+    conclusao       SMALLINT CHECK (conclusao BETWEEN 1950 AND 2100)
+);
+
+-- URLs das fotos de trabalho (sobem via /upload; aqui só a referência).
+CREATE TABLE profissional_portfolio (
+    id_portfolio    SERIAL PRIMARY KEY,
+    id_profissional INTEGER      NOT NULL REFERENCES profissional (id_profissional),
+    url             VARCHAR(255) NOT NULL,
+    ordem           SMALLINT     NOT NULL DEFAULT 0
 );
 
 -- =====================================================================

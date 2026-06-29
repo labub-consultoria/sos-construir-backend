@@ -1,0 +1,84 @@
+### Cadastro de Profissional (Sistema A) — IntelliJ HTTP Client
+# Pré-requisitos: app rodando (porta 8080) e banco recriado após a edição da V1:
+#   docker compose down -v && docker compose up -d
+# O corpo é snake_case (Jackson SNAKE_CASE). id_profissao 14 = "Reforma de Telhado" (seed da V1).
+
+@host = http://localhost:8080
+
+### 1) POST válido completo -> 201 PENDENTE
+POST {{host}}/profissionais
+Content-Type: application/json
+
+{
+  "nome": "João da Silva",
+  "cpf": "12345678900",
+  "data_de_nascimento": "1980-05-20",
+  "telefone": "45999998888",
+  "email": "joao@email.com",
+  "foto_url": "https://storage.example.com/foto.jpg",
+  "endereco": {
+    "cep": "85810000",
+    "rua": "Rua X",
+    "numero": "100",
+    "complemento": "",
+    "bairro": "Centro",
+    "cidade": "Cascavel",
+    "estado": "PR"
+  },
+  "categorias": [
+    { "id_profissao": 14, "principal": true },
+    { "texto": "Aplicador de epóxi", "principal": false }
+  ],
+  "bio": "Eletricista com mais de 12 anos de experiencia em obras residenciais.",
+  "portfolio": [
+    "https://storage.example.com/a.jpg",
+    "https://storage.example.com/b.jpg"
+  ],
+  "cursos": [
+    { "nome": "NR-10", "instituicao": "SENAI", "inicio": 2022, "conclusao": 2023 }
+  ],
+  "consentimento": { "aceite": true, "data": "2026-06-23T12:00:00Z", "versao": "1.0" }
+}
+
+### 2) GET lista todos
+GET {{host}}/profissionais
+
+### 3) GET catálogo de profissões (pega os id_profissao válidos)
+GET {{host}}/profissoes
+
+### 4) POST mínimo — só profissão principal do catálogo, sem opcionais -> 201
+# (sem foto, sem portfólio, sem cursos; foto é opcional na V1)
+POST {{host}}/profissionais
+Content-Type: application/json
+
+{
+  "nome": "Maria Souza",
+  "cpf": "98765432100",
+  "data_de_nascimento": "1990-03-10",
+  "telefone": "4533334444",
+  "endereco": {
+    "cep": "85850000", "rua": "Av. Brasil", "numero": "50",
+    "complemento": "", "bairro": "Centro", "cidade": "Foz do Iguaçu", "estado": "PR"
+  },
+  "categorias": [ { "id_profissao": 1, "principal": true } ],
+  "bio": "Pintora residencial e predial com acabamento fino.",
+  "consentimento": { "aceite": true, "data": "2026-06-24T09:00:00Z", "versao": "1.0" }
+}
+
+### 5) POST inválido (categoria com id e texto juntos) -> 422 {erros:{...}}
+POST {{host}}/profissionais
+Content-Type: application/json
+
+{
+  "nome": "Teste Invalido",
+  "cpf": "11122233344",
+  "data_de_nascimento": "1985-01-01",
+  "telefone": "4599998888",
+  "endereco": {
+    "cep": "85810000", "rua": "Rua Y", "numero": "1",
+    "complemento": "", "bairro": "Centro", "cidade": "Cascavel", "estado": "PR"
+  },
+  "categorias": [ { "id_profissao": 14, "texto": "Epoxi", "principal": true } ],
+  "bio": "Bio suficientemente longa para passar na validacao de tamanho.",
+  "consentimento": { "aceite": true, "data": "2026-06-24T09:00:00Z", "versao": "1.0" }
+}

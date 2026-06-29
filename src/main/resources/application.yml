@@ -11,8 +11,45 @@ spring:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
     open-in-view: false
 
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+supabase:
+  url: ${SUPABASE_URL:}
+  storage:
+    secret-key: ${SUPABASE_SECRET_KEY:}
+    bucket: ${SUPABASE_BUCKET:midia}
+
+anti-abuso:
+  enabled: ${ANTI_ABUSO_ENABLED:true}
+  # ligado em prod (atrás do proxy da plataforma); o IP vem do X-Forwarded-For
+  confia-no-proxy: ${ANTI_ABUSO_CONFIA_PROXY:true}
+  cors:
+    # allowlist do front, por ambiente — NUNCA "*"
+    origins: ${CORS_ORIGINS:http://localhost:3000}
+  rate-limit:
+    cache-maximo: 100000          # teto de chaves (anti memory-exhaustion)
+    profissionais:
+      capacidade: 5
+      janela: 1h
+    upload:
+      capacidade: 30
+      janela: 1h
+
+logging:
+  level:
+    root: INFO
+    com.github.Gregorys2s: INFO
+    org.hibernate.SQL: WARN
+    org.springframework.web: WARN
+
+  pattern:
+    console: "%clr(%d{HH:mm:ss.SSS}){faded} %clr(%-5p) %clr([%X{requestId:-}]){faded} %clr(%logger{36}){cyan} %clr(:){faded} %m%n"

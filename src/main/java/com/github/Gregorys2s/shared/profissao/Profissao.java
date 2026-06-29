@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * Categoria de serviço (Pintor, Eletricista...). O {@code slug} vincula a
- * empresa/prestador à URL da página de serviço no site ({@code /pintor}).
+ * empresa/profissional à URL da página de serviço no site ({@code /pintor}).
  * Registros gerenciados por migration (seed) — sem escrita via API por ora.
  */
 @Entity
